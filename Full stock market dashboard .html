@@ -1,0 +1,713 @@
+Full stock market dashboard with both US and Indian (NSE) stocks
+
+html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>StockSense — Indian &amp; US Market Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f7f6f2;--surface:#fff;--surface2:#f0efe9;
+  --border:rgba(0,0,0,.1);--border2:rgba(0,0,0,.07);
+  --text:#1a1916;--text2:#6b6a64;--text3:#a09f99;
+  --up:#0f6e56;--up-bg:#e1f5ee;--down:#993c1d;--down-bg:#faece7;
+  --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;
+  --r:12px;--rs:8px;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#141412;--surface:#1e1d1a;--surface2:#252420;
+    --border:rgba(255,255,255,.1);--border2:rgba(255,255,255,.06);
+    --text:#f0efe9;--text2:#a09f99;--text3:#6b6a64;
+    --up:#5dcaa5;--up-bg:rgba(29,158,117,.15);
+    --down:#f09975;--down-bg:rgba(216,90,48,.15);
+  }
+}
+html,body{height:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:15px;line-height:1.6;min-height:100vh}
+
+/* TICKER */
+.ticker-wrap{background:var(--surface);border-bottom:1px solid var(--border2);overflow:hidden;height:40px;display:flex;align-items:center}
+.ticker-track{display:flex;gap:40px;animation:scroll 40s linear infinite;white-space:nowrap;padding:0 20px}
+.ticker-wrap:hover .ticker-track{animation-play-state:paused}
+@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.tick{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-family:var(--mono)}
+.tick-sym{font-weight:500;color:var(--text)}
+.tick-price{color:var(--text2)}
+.tick-chg.up{color:var(--up)}.tick-chg.dn{color:var(--down)}
+
+/* SHELL */
+.shell{max-width:1200px;margin:0 auto;padding:0 24px 60px}
+
+/* TOPBAR */
+.top-bar{display:flex;align-items:center;justify-content:space-between;padding:20px 0 16px;border-bottom:1px solid var(--border2);margin-bottom:28px;flex-wrap:wrap;gap:12px}
+.logo{font-size:20px;font-weight:600;letter-spacing:-.5px}
+.logo span{color:var(--up)}
+.top-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#clock{font-size:12px;color:var(--text3);font-family:var(--mono)}
+.sim-badge{font-size:11px;font-weight:500;background:var(--down-bg);color:var(--down);padding:3px 10px;border-radius:20px}
+.mkt-switch{display:flex;align-items:center;background:var(--surface2);border:1px solid var(--border2);border-radius:20px;padding:3px;gap:2px}
+.mkt-btn{font-family:var(--font);font-size:13px;font-weight:500;padding:5px 14px;border:none;border-radius:16px;cursor:pointer;background:none;color:var(--text2);transition:background .15s,color .15s;white-space:nowrap}
+.mkt-btn.active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
+/* INDEX ROW */
+.index-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:28px}
+.idx-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--rs);padding:14px 16px}
+.idx-label{font-size:11px;color:var(--text3);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em}
+.idx-val{font-size:21px;font-weight:500;font-family:var(--mono);color:var(--text);line-height:1.2}
+.idx-chg{font-size:12px;margin-top:2px}
+.idx-chg.up{color:var(--up)}.idx-chg.dn{color:var(--down)}
+
+/* TABS */
+.tabs{display:flex;border-bottom:1px solid var(--border2);margin-bottom:24px}
+.tab-btn{padding:10px 20px;font-size:14px;font-family:var(--font);background:none;border:none;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .15s;font-weight:400}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{color:var(--text);border-bottom-color:var(--text);font-weight:500}
+.tab-panel{display:none}.tab-panel.active{display:block}
+
+/* STOCKS LAYOUT */
+.two-col{display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start}
+@media(max-width:860px){.two-col{grid-template-columns:1fr}.detail-col{display:none}.detail-col.mobile-show{display:block}}
+
+/* STOCK TABLE */
+.stock-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);overflow:hidden}
+.stock-card-header{padding:12px 20px;border-bottom:1px solid var(--border2);font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;display:grid;grid-template-columns:1fr 80px 100px 72px;gap:12px;align-items:center}
+.stock-row{display:grid;grid-template-columns:1fr 80px 100px 72px;gap:12px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--border2);cursor:pointer;transition:background .12s}
+.stock-row:last-child{border-bottom:none}
+.stock-row:hover,.stock-row.selected{background:var(--surface2)}
+.stock-left{display:flex;align-items:center;gap:12px}
+.s-icon{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+.s-sym{font-size:13px;font-weight:600;color:var(--text)}
+.s-name{font-size:11px;color:var(--text2)}
+.s-price{font-size:13px;font-weight:500;font-family:var(--mono);text-align:right}
+.s-chart{display:flex;align-items:center;justify-content:center}
+.s-chg{text-align:right}
+.badge{display:inline-block;font-size:11px;font-weight:500;padding:2px 8px;border-radius:20px}
+.badge.up{background:var(--up-bg);color:var(--up)}.badge.dn{background:var(--down-bg);color:var(--down)}
+.exch-tag{font-size:10px;color:var(--text3);font-family:var(--mono)}
+
+/* DETAIL PANEL */
+.detail-panel{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);padding:20px;position:sticky;top:20px}
+.detail-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.d-sym{font-size:18px;font-weight:600}
+.d-name{font-size:13px;color:var(--text2);margin-top:2px}
+.d-exchange{font-size:11px;color:var(--text3);margin-top:2px;font-family:var(--mono)}
+.d-price-row{display:flex;align-items:baseline;gap:10px;margin:8px 0 16px}
+.d-price{font-size:30px;font-weight:500;font-family:var(--mono)}
+.d-chg{font-size:13px}
+.d-chg.up{color:var(--up)}.d-chg.dn{color:var(--down)}
+.detail-chart-wrap{height:140px;position:relative;margin-bottom:16px}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.info-cell{background:var(--surface2);border-radius:var(--rs);padding:10px 12px}
+.info-label{font-size:11px;color:var(--text3);margin-bottom:2px}
+.info-val{font-size:13px;font-weight:500;font-family:var(--mono)}
+.d-summary{font-size:13px;color:var(--text2);line-height:1.65;margin-bottom:14px}
+.learn-pills{display:flex;flex-wrap:wrap;gap:6px}
+.l-pill{font-size:12px;padding:5px 12px;border:1px solid var(--border);border-radius:20px;cursor:pointer;color:var(--text2);background:none;font-family:var(--font);transition:background .12s,color .12s}
+.l-pill:hover{background:var(--surface2);color:var(--text)}
+.close-btn{background:none;border:none;cursor:pointer;color:var(--text3);font-size:20px;line-height:1;padding:0;transition:color .12s}
+.close-btn:hover{color:var(--text)}
+.empty-detail{text-align:center;padding:40px 20px;color:var(--text3);font-size:13px}
+.empty-detail svg{display:block;margin:0 auto 12px;opacity:.4}
+
+/* SECTOR TAG */
+.sector-tag{display:inline-block;font-size:10px;padding:2px 8px;border-radius:20px;background:var(--surface2);color:var(--text3);margin-top:4px;font-weight:500}
+
+/* PORTFOLIO */
+.port-layout{display:grid;grid-template-columns:1fr 280px;gap:20px;align-items:start}
+@media(max-width:700px){.port-layout{grid-template-columns:1fr}}
+.port-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);overflow:hidden}
+.port-card-header{padding:16px 20px;border-bottom:1px solid var(--border2);display:flex;justify-content:space-between;align-items:center}
+.port-title{font-size:15px;font-weight:500}
+.port-total-val{font-family:var(--mono);font-size:16px;font-weight:500}
+.port-row{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--border2)}
+.port-row:last-child{border-bottom:none}
+.port-info{flex:1}
+.port-sym{font-size:14px;font-weight:500}
+.port-shares{font-size:12px;color:var(--text2)}
+.port-val-right{text-align:right}
+.port-amount{font-size:14px;font-weight:500;font-family:var(--mono)}
+.port-remove{background:none;border:none;cursor:pointer;color:var(--text3);font-size:16px;padding:4px;transition:color .12s}
+.port-remove:hover{color:var(--down)}
+.empty-port{padding:40px 20px;text-align:center;color:var(--text3);font-size:13px}
+.add-section{padding:16px 20px;border-top:1px solid var(--border2);display:flex;gap:8px;flex-wrap:wrap}
+.add-section select,.add-section input{font-family:var(--font);font-size:13px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--rs);background:var(--surface2);color:var(--text);outline:none}
+.add-section select{flex:1;min-width:130px}
+.add-section input{width:80px}
+.add-section select:focus,.add-section input:focus{border-color:var(--text)}
+.add-btn{padding:8px 16px;background:var(--text);color:var(--bg);border:none;border-radius:var(--rs);font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;transition:opacity .12s;white-space:nowrap}
+.add-btn:hover{opacity:.8}
+.chart-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);padding:20px}
+.chart-title{font-size:13px;font-weight:500;color:var(--text2);margin-bottom:16px}
+.pie-wrap{position:relative;height:200px}
+.legend{margin-top:16px;display:flex;flex-direction:column;gap:6px}
+.leg-item{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2)}
+.leg-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+
+/* LEARN */
+.learn-layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+@media(max-width:700px){.learn-layout{grid-template-columns:1fr}}
+.learn-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);padding:20px}
+.learn-card-title{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);margin-bottom:16px}
+.q-pill{display:block;width:100%;text-align:left;font-family:var(--font);font-size:13px;padding:10px 14px;border:1px solid var(--border2);border-radius:var(--rs);background:var(--surface2);color:var(--text);cursor:pointer;margin-bottom:8px;transition:background .12s,border-color .12s;line-height:1.4}
+.q-pill:last-child{margin-bottom:0}
+.q-pill:hover{background:var(--bg);border-color:var(--border)}
+.q-pill::before{content:'→ ';color:var(--text3)}
+.gloss-item{padding:12px 0;border-bottom:1px solid var(--border2)}
+.gloss-item:last-child{border-bottom:none}
+.gloss-term{font-size:14px;font-weight:500;margin-bottom:4px}
+.gloss-def{font-size:13px;color:var(--text2);line-height:1.6}
+.gloss-badge{display:inline-block;font-size:10px;font-weight:500;padding:1px 7px;border-radius:20px;margin-left:6px;vertical-align:middle;text-transform:uppercase;letter-spacing:.04em}
+.gloss-badge.basic{background:var(--up-bg);color:var(--up)}
+.gloss-badge.advanced{background:var(--down-bg);color:var(--down)}
+
+/* FOOTER */
+.footer{text-align:center;font-size:12px;color:var(--text3);padding:24px 0 8px;border-top:1px solid var(--border2);margin-top:40px}
+
+/* TOAST */
+#toast{display:none;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 20px;border-radius:var(--r);font-size:13px;z-index:999;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+</style>
+</head>
+<body>
+
+<div class="ticker-wrap" aria-label="Live simulated stock ticker">
+  <div class="ticker-track" id="ticker-track"></div>
+</div>
+
+<div class="shell">
+
+  <div class="top-bar">
+    <div class="logo">Stock<span>Sense</span></div>
+    <div class="top-right">
+      <div class="mkt-switch" role="group" aria-label="Select market">
+        <button class="mkt-btn active" id="btn-in" onclick="switchMarket('in')">🇮🇳 India</button>
+        <button class="mkt-btn" id="btn-us" onclick="switchMarket('us')">🇺🇸 US</button>
+      </div>
+      <span class="sim-badge">⚠ Simulated</span>
+      <span id="clock"></span>
+    </div>
+  </div>
+
+  <div class="index-row" id="index-row" role="region" aria-label="Market indices"></div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" role="tab" aria-selected="true"  onclick="switchTab('stocks',this)">Stocks</button>
+    <button class="tab-btn"        role="tab" aria-selected="false" onclick="switchTab('portfolio',this)">My Portfolio</button>
+    <button class="tab-btn"        role="tab" aria-selected="false" onclick="switchTab('learn',this)">Learn</button>
+  </div>
+
+  <!-- STOCKS TAB -->
+  <div id="tab-stocks" class="tab-panel active" role="tabpanel">
+    <div class="two-col">
+      <div>
+        <div class="stock-card">
+          <div class="stock-card-header">
+            <span>Company</span>
+            <span style="text-align:right">7d Chart</span>
+            <span style="text-align:right">Price</span>
+            <span style="text-align:right">Change</span>
+          </div>
+          <div id="stock-list"></div>
+        </div>
+      </div>
+      <div class="detail-col" id="detail-col">
+        <div class="detail-panel">
+          <div class="empty-detail" id="empty-hint">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            Tap any stock to see<br>details &amp; learn more
+          </div>
+          <div id="detail-content" style="display:none">
+            <div class="detail-header">
+              <div>
+                <div class="d-sym" id="d-sym"></div>
+                <div class="d-name" id="d-name"></div>
+                <div class="d-exchange" id="d-exchange"></div>
+              </div>
+              <button class="close-btn" onclick="closeDetail()" aria-label="Close">✕</button>
+            </div>
+            <div class="d-price-row">
+              <span class="d-price" id="d-price"></span>
+              <span class="d-chg" id="d-chg"></span>
+            </div>
+            <div class="detail-chart-wrap">
+              <canvas id="detail-chart" role="img" aria-label="Price history"></canvas>
+            </div>
+            <div class="info-grid">
+              <div class="info-cell"><div class="info-label">Market Cap</div><div class="info-val" id="d-cap"></div></div>
+              <div class="info-cell"><div class="info-label">P/E Ratio</div><div class="info-val" id="d-pe"></div></div>
+              <div class="info-cell"><div class="info-label">52w High</div><div class="info-val" id="d-hi"></div></div>
+              <div class="info-cell"><div class="info-label">52w Low</div><div class="info-val" id="d-lo"></div></div>
+            </div>
+            <div style="margin-bottom:12px"><span class="sector-tag" id="d-sector"></span></div>
+            <p class="d-summary" id="d-summary"></p>
+            <div class="learn-pills" id="d-pills"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PORTFOLIO TAB -->
+  <div id="tab-portfolio" class="tab-panel" role="tabpanel">
+    <div class="port-layout">
+      <div>
+        <div class="port-card">
+          <div class="port-card-header">
+            <span class="port-title">My Holdings</span>
+            <span>Total: <span class="port-total-val" id="port-total">—</span></span>
+          </div>
+          <div id="port-list"><div class="empty-port">No holdings yet — add stocks below.</div></div>
+          <div class="add-section">
+            <select id="port-sym" aria-label="Select stock"></select>
+            <input type="number" id="port-shares" placeholder="Qty" min="0.01" step="0.01" aria-label="Quantity" />
+            <button class="add-btn" onclick="addToPortfolio()">+ Add</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="chart-card">
+          <div class="chart-title">Allocation</div>
+          <div class="pie-wrap"><canvas id="port-chart" role="img" aria-label="Portfolio allocation"></canvas></div>
+          <div class="legend" id="port-legend"></div>
+        </div>
+        <div class="learn-card" style="margin-top:16px">
+          <div class="learn-card-title">Tips</div>
+          <p style="font-size:13px;color:var(--text2);line-height:1.65;margin-bottom:8px">Mix sectors — IT, banking, pharma, energy — to see diversification in action.</p>
+          <p style="font-size:13px;color:var(--text2);line-height:1.65">Prices update every 2 seconds. Watch your total value move in real time!</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEARN TAB -->
+  <div id="tab-learn" class="tab-panel" role="tabpanel">
+    <div class="learn-layout">
+      <div>
+        <div class="learn-card" style="margin-bottom:16px">
+          <div class="learn-card-title" id="learn-card-title">Quick Questions — India</div>
+          <div id="learn-questions"></div>
+        </div>
+        <div class="learn-card" style="background:var(--up-bg);border-color:transparent">
+          <div class="learn-card-title" style="color:var(--up)">Beginner's checklist</div>
+          <div style="font-size:13px;color:var(--text2);line-height:2.1" id="learn-checklist"></div>
+        </div>
+      </div>
+      <div>
+        <div class="learn-card">
+          <div class="learn-card-title">Glossary</div>
+          <div id="glossary"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">StockSense &nbsp;·&nbsp; Simulated prices for learning only &nbsp;·&nbsp; Not financial advice</div>
+</div>
+<div id="toast"></div>
+
+<script>
+// ── DATA ─────────────────────────────────────────────────────────────────────
+
+const IN_STOCKS = [
+  // Conglomerates / Energy
+  { sym:'RELIANCE',  name:'Reliance Industries',   sector:'Conglomerate',  exch:'NSE', base:2945.60,  color:'#185FA5', bg:'#E6F1FB', tc:'#0C447C', cap:'₹19.9L Cr', pe:'28.4', hi:'3217.90',  lo:'2220.30',  summary:'India\'s most valuable company. Operates across oil & gas, Jio telecom, JioMart retail, and digital services. Founded by Dhirubhai Ambani.' },
+  { sym:'TCS',       name:'Tata Consultancy Svcs', sector:'IT Services',   exch:'NSE', base:4182.00,  color:'#0F6E56', bg:'#E1F5EE', tc:'#085041', cap:'₹15.1L Cr', pe:'30.1', hi:'4592.25',  lo:'3311.00',  summary:'India\'s largest IT company and crown jewel of the Tata Group. Serves 50+ industries globally. Known for stable growth and generous dividends.' },
+  { sym:'INFY',      name:'Infosys Ltd.',           sector:'IT Services',   exch:'NSE', base:1842.30,  color:'#533AB7', bg:'#EEEDFE', tc:'#26215C', cap:'₹7.7L Cr',  pe:'26.3', hi:'1993.00',  lo:'1358.35',  summary:'India\'s second-largest IT exporter. Focuses on digital transformation, cloud migration, and AI consulting for global enterprises.' },
+  { sym:'HDFCBANK',  name:'HDFC Bank Ltd.',         sector:'Banking',       exch:'NSE', base:1745.80,  color:'#BA7517', bg:'#FAEEDA', tc:'#412402', cap:'₹13.3L Cr', pe:'19.2', hi:'1880.00',  lo:'1363.55',  summary:'India\'s largest private sector bank. Merged with HDFC Ltd. in 2023. Offers retail loans, credit cards, and wealth management to millions.' },
+  { sym:'ICICIBANK', name:'ICICI Bank Ltd.',        sector:'Banking',       exch:'NSE', base:1398.40,  color:'#3B6D11', bg:'#EAF3DE', tc:'#173404', cap:'₹9.9L Cr',  pe:'18.6', hi:'1489.35',  lo:'970.85',   summary:'India\'s second-largest private bank. Known for fast-growing profits, a strong digital platform (iMobile), and wide retail loan book.' },
+  { sym:'SBIN',      name:'State Bank of India',    sector:'Banking',       exch:'NSE', base:824.60,   color:'#185FA5', bg:'#E6F1FB', tc:'#0C447C', cap:'₹7.4L Cr',  pe:'10.8', hi:'912.10',   lo:'600.65',   summary:'India\'s largest public sector bank, with over 22,500 branches. Backed by the Government of India. Crucial to rural and agricultural banking.' },
+  { sym:'HINDUNILVR',name:'Hindustan Unilever',     sector:'FMCG',          exch:'NSE', base:2498.15,  color:'#993C1D', bg:'#FAECE7', tc:'#4A1B0C', cap:'₹5.9L Cr',  pe:'58.7', hi:'2778.10',  lo:'2172.05',  summary:'Indian arm of global FMCG giant Unilever. Makes everyday brands like Surf Excel, Dove, Lux, Lipton, and Horlicks. Defensive, low-volatility stock.' },
+  { sym:'ITCLTD',    name:'ITC Ltd.',               sector:'Conglomerate',  exch:'NSE', base:456.80,   color:'#5F5E5A', bg:'#F1EFE8', tc:'#2C2C2A', cap:'₹5.7L Cr',  pe:'26.8', hi:'502.85',   lo:'399.35',   summary:'One of India\'s largest FMCG-to-tobacco conglomerates. Makes Classmate notebooks, Aashirvaad atta, Sunfeast biscuits, and Gold Flake cigarettes.' },
+  { sym:'BAJFINANCE',name:'Bajaj Finance Ltd.',     sector:'NBFC',          exch:'NSE', base:7189.20,  color:'#A32D2D', bg:'#FCEBEB', tc:'#501313', cap:'₹4.4L Cr',  pe:'29.8', hi:'8192.40',  lo:'6187.80',  summary:'India\'s leading non-banking financial company (NBFC). Offers consumer loans, EMI cards, and fixed deposits. Very popular with retail borrowers.' },
+  { sym:'SUNPHARMA', name:'Sun Pharmaceutical',     sector:'Pharma',        exch:'NSE', base:1712.45,  color:'#0F6E56', bg:'#E1F5EE', tc:'#04342C', cap:'₹4.1L Cr',  pe:'37.6', hi:'1960.55',  lo:'1289.90',  summary:'India\'s largest pharma company by market cap. Exports generics to 100+ countries, including the highly competitive US market.' },
+  { sym:'MARUTI',    name:'Maruti Suzuki India',    sector:'Auto',          exch:'NSE', base:12186.40, color:'#533AB7', bg:'#EEEDFE', tc:'#1B0F5C', cap:'₹3.7L Cr',  pe:'27.3', hi:'13680.00', lo:'9727.10',  summary:'India\'s largest car manufacturer by volume. Makes Swift, Baleno, Brezza, and Ertiga. A joint venture with Japan\'s Suzuki Motor Corporation.' },
+  { sym:'TATAMOTORS',name:'Tata Motors Ltd.',       sector:'Auto',          exch:'NSE', base:988.30,   color:'#BA7517', bg:'#FAEEDA', tc:'#301A00', cap:'₹3.6L Cr',  pe:'8.7',  hi:'1179.00',  lo:'741.85',   summary:'Makes Tata cars, trucks, and owns iconic British brand Jaguar Land Rover (JLR). JLR\'s recovery has been a key driver of Tata Motors\' profits.' },
+  { sym:'WIPRO',     name:'Wipro Ltd.',             sector:'IT Services',   exch:'NSE', base:480.55,   color:'#3B6D11', bg:'#EAF3DE', tc:'#0D2A04', cap:'₹2.5L Cr',  pe:'22.1', hi:'572.65',   lo:'402.30',   summary:'One of India\'s top IT services firms. Provides software, consulting, and BPO services to clients across 60+ countries.' },
+  { sym:'ADANIENT',  name:'Adani Enterprises',      sector:'Infrastructure',exch:'NSE', base:2456.30,  color:'#993C1D', bg:'#FAECE7', tc:'#301200', cap:'₹2.8L Cr',  pe:'89.1', hi:'3743.90',  lo:'1902.30',  summary:'The flagship of the Adani Group. Operates airports, coal mining, solar energy, and data centres. Known for aggressive expansion across India.' },
+  { sym:'KOTAKBANK', name:'Kotak Mahindra Bank',    sector:'Banking',       exch:'NSE', base:1826.75,  color:'#185FA5', bg:'#E6F1FB', tc:'#042C53', cap:'₹3.6L Cr',  pe:'20.4', hi:'2063.40',  lo:'1543.85',  summary:'One of India\'s most respected private banks. Founded by Uday Kotak. Known for conservative lending and strong return on equity.' },
+  { sym:'LTIM',      name:'LTIMindtree Ltd.',       sector:'IT Services',   exch:'NSE', base:5672.80,  color:'#0F6E56', bg:'#E1F5EE', tc:'#04342C', cap:'₹1.7L Cr',  pe:'35.2', hi:'6769.80',  lo:'4513.05',  summary:'Formed by merging L&T Infotech and Mindtree. A fast-growing mid-cap IT company focused on digital engineering and cloud transformation.' },
+];
+
+const US_STOCKS = [
+  { sym:'AAPL',   name:'Apple Inc.',          sector:'Consumer Tech',  exch:'NASDAQ', base:189.30, color:'#185FA5', bg:'#E6F1FB', tc:'#0C447C', cap:'$2.9T',  pe:'31.2', hi:'198.23', lo:'164.08', summary:'Apple designs consumer electronics, software, and services. Best known for iPhone, Mac, and the App Store ecosystem. One of the most valuable companies on earth.' },
+  { sym:'MSFT',   name:'Microsoft Corp.',     sector:'Cloud / Software',exch:'NASDAQ', base:415.80, color:'#0F6E56', bg:'#E1F5EE', tc:'#085041', cap:'$3.1T',  pe:'36.4', hi:'430.82', lo:'309.45', summary:'Builds software and cloud services (Azure). Azure is the second-largest cloud provider globally. Also owns LinkedIn, GitHub, and has a major stake in OpenAI.' },
+  { sym:'GOOGL',  name:'Alphabet Inc.',       sector:'Advertising/Cloud',exch:'NASDAQ',base:171.20, color:'#533AB7', bg:'#EEEDFE', tc:'#26215C', cap:'$2.1T',  pe:'25.8', hi:'191.75', lo:'130.67', summary:'Google\'s parent company. Revenue comes mainly from Search ads and YouTube. Also runs Google Cloud and Waymo (self-driving cars).' },
+  { sym:'AMZN',   name:'Amazon.com Inc.',     sector:'E-comm / Cloud',  exch:'NASDAQ', base:196.40, color:'#BA7517', bg:'#FAEEDA', tc:'#412402', cap:'$2.1T',  pe:'44.1', hi:'201.20', lo:'148.40', summary:'Dominates e-commerce and cloud computing. AWS (Amazon Web Services) is the world\'s largest cloud provider and drives most of Amazon\'s profit.' },
+  { sym:'NVDA',   name:'NVIDIA Corp.',        sector:'Semiconductors',  exch:'NASDAQ', base:875.40, color:'#3B6D11', bg:'#EAF3DE', tc:'#173404', cap:'$2.2T',  pe:'72.5', hi:'950.00', lo:'410.00', summary:'Makes GPUs used in gaming, AI training, and data centers. Central to the AI hardware boom — its chips power ChatGPT and most AI models.' },
+  { sym:'TSLA',   name:'Tesla Inc.',          sector:'EV / Energy',     exch:'NASDAQ', base:248.50, color:'#993C1D', bg:'#FAECE7', tc:'#4A1B0C', cap:'$792B',  pe:'61.3', hi:'299.29', lo:'138.80', summary:'Makes electric vehicles, battery storage, and solar products. One of the most volatile large-cap stocks due to speculative interest and Elon Musk\'s influence.' },
+  { sym:'META',   name:'Meta Platforms',      sector:'Social Media',    exch:'NASDAQ', base:485.60, color:'#185FA5', bg:'#E6F1FB', tc:'#042C53', cap:'$1.2T',  pe:'26.1', hi:'531.49', lo:'278.88', summary:'Owns Facebook, Instagram, and WhatsApp with 3+ billion daily users. Also investing heavily in virtual reality (Quest headsets) and AI.' },
+  { sym:'BRK.B',  name:'Berkshire Hathaway',  sector:'Conglomerate',    exch:'NYSE',   base:418.20, color:'#5F5E5A', bg:'#F1EFE8', tc:'#2C2C2A', cap:'$925B',  pe:'22.3', hi:'435.00', lo:'348.00', summary:'Warren Buffett\'s holding company. Owns BNSF railway, GEICO insurance, and stakes in Apple, Coca-Cola, and Bank of America.' },
+  { sym:'JPM',    name:'JPMorgan Chase',       sector:'Banking',         exch:'NYSE',   base:196.80, color:'#A32D2D', bg:'#FCEBEB', tc:'#501313', cap:'$571B',  pe:'11.8', hi:'220.10', lo:'135.00', summary:'The largest US bank by assets. Earns from lending, investment banking, trading, and wealth management. Often seen as a bellwether for the economy.' },
+  { sym:'V',      name:'Visa Inc.',            sector:'Payments',        exch:'NYSE',   base:276.90, color:'#0F6E56', bg:'#E1F5EE', tc:'#04342C', cap:'$566B',  pe:'30.5', hi:'290.96', lo:'224.00', summary:'Operates the world\'s largest payment network. Earns fees on every transaction but doesn\'t lend money — making it extremely capital-light and profitable.' },
+];
+
+const INDICES = {
+  in:[
+    {id:'nifty',    label:'Nifty 50',    base:22550, fmt:v=>v.toLocaleString('en-IN')},
+    {id:'sensex',   label:'Sensex',      base:74231, fmt:v=>v.toLocaleString('en-IN')},
+    {id:'niftyit',  label:'Nifty IT',    base:38420, fmt:v=>v.toLocaleString('en-IN')},
+    {id:'niftybank',label:'Bank Nifty',  base:48112, fmt:v=>v.toLocaleString('en-IN')},
+    {id:'indiavix', label:'India VIX',   base:14.8,  fmt:v=>v.toFixed(1), note:v=>v<15?'Low fear':v<20?'Moderate':'High fear'},
+  ],
+  us:[
+    {id:'sp500',  label:'S&P 500',       base:5241,  fmt:v=>v.toLocaleString()},
+    {id:'dow',    label:'Dow Jones',     base:39112, fmt:v=>v.toLocaleString()},
+    {id:'nasdaq', label:'NASDAQ',        base:16408, fmt:v=>v.toLocaleString()},
+    {id:'vix',    label:'VIX (Fear)',    base:18.4,  fmt:v=>v.toFixed(1), note:v=>v<20?'Low volatility':v<30?'Moderate':'High fear'},
+    {id:'tbond',  label:'10Y Treasury',  base:4.32,  fmt:v=>v.toFixed(2)+'%', note:()=>'Yield'},
+  ]
+};
+
+const LEARN = {
+  in:{
+    title:'Quick Questions — India',
+    questions:[
+      ['What is a stock and how does the NSE or BSE work for a beginner in India?','How do Indian stock markets work?'],
+      ['What is SEBI and how does it protect Indian investors?','What is SEBI?'],
+      ['What is a SIP and how can a beginner start investing ₹500/month in India?','What is a SIP?'],
+      ['What is the Nifty 50 index and why is it important for Indian investors?','What is Nifty 50?'],
+      ['How do I open a Demat account and start investing in Indian stocks?','How to open a Demat account?'],
+      ['What is the difference between Nifty 50 and Sensex?','Nifty 50 vs Sensex?'],
+      ['What are FII and DII flows and why do they affect Indian markets?','What are FII / DII flows?'],
+      ['What are blue-chip stocks in India with examples?','What are blue-chip stocks?'],
+      ['What is long-term capital gains tax (LTCG) on stocks in India?','What is LTCG tax?'],
+      ['What is the difference between a stock and a mutual fund for beginners in India?','Stocks vs Mutual Funds?'],
+    ],
+    checklist:`✓ &nbsp;Understand what a stock represents<br>✓ &nbsp;Know what NSE, BSE, and SEBI do<br>✓ &nbsp;Open a Demat + trading account<br>✓ &nbsp;Understand Nifty 50 and Sensex<br>✓ &nbsp;Start SIP in an index fund<br>✓ &nbsp;Paper-trade here before investing real money<br>✓ &nbsp;Learn about LTCG and STCG tax`,
+  },
+  us:{
+    title:'Quick Questions — US Markets',
+    questions:[
+      ['What is a stock and how does the New York Stock Exchange work for a beginner?','How does the US stock market work?'],
+      ['What is the SEC and how does it protect US investors?','What is the SEC?'],
+      ['What is an index fund or ETF and why do experts recommend it for US beginners?','What is an ETF?'],
+      ['How does dollar-cost averaging work for a beginner investing in US stocks?','Dollar-cost averaging?'],
+      ['What is the S&P 500 index and why do most investors track it?','What is the S&P 500?'],
+      ['What is the difference between a Roth IRA and a 401k for US investors?','Roth IRA vs 401k?'],
+      ['What are growth stocks vs value stocks — explain with examples?','Growth vs Value stocks?'],
+      ['What is short selling and how does it work?','What is short selling?'],
+      ['How do US stock market trading hours work?','US market trading hours?'],
+      ['What is the difference between market order and limit order?','Market vs Limit order?'],
+    ],
+    checklist:`✓ &nbsp;Understand what a stock represents<br>✓ &nbsp;Know what NYSE, NASDAQ, and SEC do<br>✓ &nbsp;Open a brokerage account (Robinhood, Fidelity etc.)<br>✓ &nbsp;Understand the S&amp;P 500 index<br>✓ &nbsp;Start investing in a low-cost index ETF<br>✓ &nbsp;Paper-trade here before real money<br>✓ &nbsp;Learn about tax-advantaged accounts (IRA/401k)`,
+  }
+};
+
+const GLOSSARY_IN = [
+  {term:'Stock (Share)',       level:'basic',    def:'A unit of ownership in a company listed on NSE or BSE. Buying Infosys stock makes you a part-owner of Infosys.'},
+  {term:'Nifty 50',            level:'basic',    def:'An index of the 50 largest companies on NSE — like a report card for India\'s top corporates. Rising Nifty = market doing well.'},
+  {term:'Sensex',              level:'basic',    def:'An index of the 30 top companies on BSE. It is India\'s oldest and most widely quoted market benchmark.'},
+  {term:'SEBI',                level:'basic',    def:'Securities and Exchange Board of India — the regulator that oversees Indian stock markets, protecting investors from fraud.'},
+  {term:'Demat Account',       level:'basic',    def:'A digital locker that holds your shares in electronic form. Required to buy/sell stocks in India. Opened via a broker like Zerodha or Groww.'},
+  {term:'SIP',                 level:'basic',    def:'Systematic Investment Plan — invest a fixed amount (e.g. ₹500) every month in a mutual fund or ETF. Ideal for beginners.'},
+  {term:'P/E Ratio',           level:'basic',    def:'Price ÷ Earnings Per Share. A P/E of 30 means you pay ₹30 for every ₹1 the company earns annually.'},
+  {term:'Market Cap',          level:'basic',    def:'Total value of all shares: Price × Total Shares. Reliance at ~₹20 lakh crore is India\'s most valuable listed company.'},
+  {term:'Bull / Bear Market',  level:'basic',    def:'Bull = rising market (optimism). Bear = falling market (fear). India has had major bull runs in 2003–07 and 2020–24.'},
+  {term:'NBFC',                level:'advanced', def:'Non-Banking Financial Company — like a bank but without a banking licence. Bajaj Finance and HDFC AMC are examples.'},
+  {term:'FII / DII',           level:'advanced', def:'Foreign Institutional Investors (FIIs) and Domestic Institutional Investors (DIIs). Their buying or selling can swing the Nifty by 1–2% in a day.'},
+  {term:'Circuit Breaker',     level:'advanced', def:'If Nifty falls 10%, 15%, or 20% in a day, trading halts automatically to prevent panic. Individual stocks have 5%/10%/20% limits.'},
+  {term:'LTCG / STCG',         level:'advanced', def:'Long-Term Capital Gains (held >1 year) taxed at 10% above ₹1 lakh. Short-Term (held <1 year) taxed at 15%. Important for planning.'},
+];
+
+const GLOSSARY_US = [
+  {term:'Stock (Share)',       level:'basic',    def:'A unit of ownership in a company. Buying Apple stock makes you a part-owner and entitles you to a share of profits.'},
+  {term:'S&P 500',             level:'basic',    def:'An index of the 500 largest US companies. The most followed benchmark globally — often referred to as "the market."'},
+  {term:'ETF (Index Fund)',    level:'basic',    def:'A fund holding many stocks at once (e.g. all S&P 500 companies). Low cost, instant diversification — ideal for beginners.'},
+  {term:'SEC',                 level:'basic',    def:'Securities and Exchange Commission — the US regulator that oversees markets, enforces disclosure rules, and protects investors.'},
+  {term:'P/E Ratio',           level:'basic',    def:'Price ÷ Earnings Per Share. A P/E of 30 means you pay $30 for every $1 the company earns annually.'},
+  {term:'Market Cap',          level:'basic',    def:'Total value of all shares: Price × Shares Outstanding. Apple\'s ~$3T market cap makes it the world\'s most valuable company.'},
+  {term:'Dividend',            level:'basic',    def:'A cash payment companies make to shareholders, usually quarterly. Like rental income from property you own.'},
+  {term:'Bull / Bear Market',  level:'basic',    def:'Bull = prices rising 20%+ from lows (optimism). Bear = prices falling 20%+ from highs (fear).'},
+  {term:'Dollar-Cost Avg.',    level:'advanced', def:'Investing a fixed amount on a regular schedule (e.g. $100/month) regardless of price — removes the stress of timing the market.'},
+  {term:'Short Selling',       level:'advanced', def:'Borrowing shares and selling them, hoping to buy them back cheaper later. Risky — losses can be unlimited if the price rises.'},
+  {term:'Market/Limit Order',  level:'advanced', def:'Market order = buy/sell immediately at current price. Limit order = buy/sell only if price reaches your target.'},
+  {term:'Volatility / VIX',    level:'advanced', def:'VIX (the "fear index") measures expected market swings. VIX above 30 = investors are very fearful. Below 20 = calm market.'},
+];
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let market = 'in';
+let STOCKS = IN_STOCKS;
+let live = [];
+let idxVals = {};
+let portfolio = [];
+let dChart = null, pChart = null, openSym = null;
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+const sym = (cur, base) => ((cur-base)/base*100);
+const fmtPct = v => (v>=0?'▲ +':'▼ ')+Math.abs(v).toFixed(2)+'%';
+const fmtPctS = v => (v>=0?'+':'')+v.toFixed(2)+'%';
+function fmtPrice(v){
+  if(market==='in') return '₹'+v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  return '$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function makeCurr(sym){ return market==='in'?'₹':'$'; }
+function makeHistory(base,n){
+  let h=[],p=base*0.88;
+  for(let i=0;i<n;i++){p+=p*(Math.random()-.48)*.025;h.push(+p.toFixed(2));}
+  h[h.length-1]=base; return h;
+}
+function sparkline(hist,color){
+  if(hist.length<2) return '';
+  const mn=Math.min(...hist),mx=Math.max(...hist),r=mx-mn||1;
+  const pts=hist.map((v,i)=>`${(i/(hist.length-1))*72},${30-((v-mn)/r)*26+1}`).join(' ');
+  return `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/>`;
+}
+
+// ── MARKET SWITCH ────────────────────────────────────────────────────────────
+function switchMarket(m){
+  market=m;
+  STOCKS = m==='in'?IN_STOCKS:US_STOCKS;
+  live = STOCKS.map(s=>({...s,cur:s.base,hist:makeHistory(s.base,31)}));
+  idxVals={};
+  INDICES[m].forEach(ix=>{idxVals[ix.id]={cur:ix.base,base:ix.base};});
+  document.getElementById('btn-in').classList.toggle('active',m==='in');
+  document.getElementById('btn-us').classList.toggle('active',m==='us');
+  closeDetail();
+  portfolio=[];
+  const sel=document.getElementById('port-sym');
+  sel.innerHTML='<option value="">Choose stock…</option>';
+  STOCKS.forEach(s=>{sel.innerHTML+=`<option value="${s.sym}">${s.sym} — ${s.name}</option>`;});
+  renderPortfolio();
+  buildIndexRow();
+  buildTicker();
+  buildStockList();
+  buildLearnTab();
+  buildGlossary();
+}
+
+// ── INDEX ROW ────────────────────────────────────────────────────────────────
+function buildIndexRow(){
+  document.getElementById('index-row').innerHTML = INDICES[market].map(ix=>{
+    const v=idxVals[ix.id]||{cur:ix.base,base:ix.base};
+    const c=sym(v.cur,ix.base);
+    const note=ix.note?ix.note(v.cur):null;
+    return `<div class="idx-card">
+      <div class="idx-label">${ix.label}</div>
+      <div class="idx-val" id="ix-${ix.id}">${ix.fmt(v.cur)}</div>
+      ${note
+        ?`<div class="idx-chg" id="ixc-${ix.id}" style="color:var(--text3)">${note}</div>`
+        :`<div class="idx-chg ${c>=0?'up':'dn'}" id="ixc-${ix.id}">${fmtPct(c)}</div>`}
+    </div>`;
+  }).join('');
+}
+function tickIndices(){
+  INDICES[market].forEach(ix=>{
+    const drift=ix.base*(Math.random()-.499)*.0015;
+    idxVals[ix.id].cur=+(Math.max(ix.base*.93,Math.min(ix.base*1.07,idxVals[ix.id].cur+drift))).toFixed(2);
+    const v=idxVals[ix.id].cur,c=sym(v,ix.base);
+    const el=document.getElementById(`ix-${ix.id}`),ce=document.getElementById(`ixc-${ix.id}`);
+    if(el) el.textContent=ix.fmt(v);
+    if(ce){
+      if(ix.note){ce.textContent=ix.note(v);ce.className='idx-chg';ce.style.color='var(--text3)';}
+      else{ce.textContent=fmtPct(c);ce.className='idx-chg '+(c>=0?'up':'dn');ce.style.color='';}
+    }
+  });
+}
+
+// ── TICKER ───────────────────────────────────────────────────────────────────
+function buildTicker(){
+  let html='';
+  for(let i=0;i<2;i++) live.forEach(s=>{
+    const c=sym(s.cur,s.base);
+    html+=`<span class="tick"><span class="tick-sym">${s.sym}</span><span class="tick-price">${fmtPrice(s.cur)}</span><span class="tick-chg ${c>=0?'up':'dn'}">${fmtPct(c)}</span></span>`;
+  });
+  document.getElementById('ticker-track').innerHTML=html;
+}
+
+// ── STOCK LIST ───────────────────────────────────────────────────────────────
+function buildStockList(){
+  document.getElementById('stock-list').innerHTML=live.map(s=>{
+    const c=sym(s.cur,s.base);
+    return `<div class="stock-row${openSym===s.sym?' selected':''}" onclick="openDetail('${s.sym}')" role="button" tabindex="0" aria-label="${s.name} ${fmtPrice(s.cur)} ${fmtPct(c)}">
+      <div class="stock-left">
+        <div class="s-icon" style="background:${s.bg};color:${s.tc}">${s.sym.slice(0,3)}</div>
+        <div>
+          <div class="s-sym">${s.sym}</div>
+          <div class="s-name">${s.name}</div>
+          <div class="exch-tag">${s.exch} · ${s.sector}</div>
+        </div>
+      </div>
+      <div class="s-chart"><svg width="72" height="32" viewBox="0 0 72 32" preserveAspectRatio="none" aria-hidden="true">${sparkline(s.hist,s.color)}</svg></div>
+      <div class="s-price">${fmtPrice(s.cur)}</div>
+      <div class="s-chg"><span class="badge ${c>=0?'up':'dn'}">${fmtPctS(c)}</span></div>
+    </div>`;
+  }).join('');
+}
+
+// ── DETAIL ───────────────────────────────────────────────────────────────────
+function openDetail(sym_){
+  openSym=sym_;
+  const s=live.find(x=>x.sym===sym_);
+  document.getElementById('empty-hint').style.display='none';
+  document.getElementById('detail-content').style.display='block';
+  document.getElementById('d-sym').textContent=s.sym;
+  document.getElementById('d-name').textContent=s.name;
+  document.getElementById('d-exchange').textContent=s.exch+' · '+s.sector;
+  document.getElementById('d-cap').textContent=s.cap;
+  document.getElementById('d-pe').textContent=s.pe;
+  document.getElementById('d-hi').textContent=makeCurr()+s.hi;
+  document.getElementById('d-lo').textContent=makeCurr()+s.lo;
+  document.getElementById('d-sector').textContent=s.sector;
+  document.getElementById('d-summary').textContent=s.summary;
+  updateDetailPrice(s);
+  drawDetailChart(s);
+  const isIn=market==='in';
+  document.getElementById('d-pills').innerHTML=[
+    ['What is a P/E ratio? Explain with a simple analogy for beginners','What does P/E mean?'],
+    ['How do I read a stock price chart as a beginner?','How to read charts?'],
+    [isIn?`Is ${s.sym} a good investment for a beginner in India?`:`Is ${s.sym} a good stock for a beginner?`,`Is ${s.sym} good for beginners?`],
+    [isIn?'What is portfolio diversification with Indian sector examples?':'What is portfolio diversification?','Diversification tips'],
+  ].map(([q,l])=>`<button class="l-pill" onclick="copyQ('${q.replace(/'/g,"\\'")}')">→ ${l}</button>`).join('');
+  buildStockList();
+}
+function updateDetailPrice(s){
+  document.getElementById('d-price').textContent=fmtPrice(s.cur);
+  const c=sym(s.cur,s.base);
+  const el=document.getElementById('d-chg');
+  el.textContent=fmtPct(c)+' today';
+  el.className='d-chg '+(c>=0?'up':'dn');
+}
+function drawDetailChart(s){
+  if(dChart){dChart.destroy();dChart=null;}
+  const isDark=window.matchMedia('(prefers-color-scheme: dark)').matches;
+  dChart=new Chart(document.getElementById('detail-chart'),{
+    type:'line',
+    data:{
+      labels:s.hist.map((_,i)=>i===s.hist.length-1?'Now':''),
+      datasets:[{data:s.hist,borderColor:s.color,borderWidth:2,pointRadius:0,fill:{target:'origin',above:s.color+'1a'},tension:.3}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtPrice(c.parsed.y)}}},
+      scales:{
+        x:{display:false},
+        y:{grid:{color:isDark?'rgba(255,255,255,.06)':'rgba(0,0,0,.06)'},
+           ticks:{callback:v=>makeCurr()+(v>=1000?(v/1000).toFixed(0)+'k':v.toFixed(0)),font:{size:10},color:isDark?'#6b6a64':'#a09f99'},
+           border:{display:false}}
+      }
+    }
+  });
+}
+function closeDetail(){
+  openSym=null;
+  document.getElementById('empty-hint').style.display='';
+  document.getElementById('detail-content').style.display='none';
+  if(dChart){dChart.destroy();dChart=null;}
+  buildStockList();
+}
+
+// ── PORTFOLIO ────────────────────────────────────────────────────────────────
+function addToPortfolio(){
+  const s=document.getElementById('port-sym').value;
+  const q=parseFloat(document.getElementById('port-shares').value);
+  if(!s||!q||q<=0){showToast('Choose a stock and enter quantity');return;}
+  const ex=portfolio.find(p=>p.sym===s);
+  if(ex) ex.shares=+(ex.shares+q).toFixed(4);
+  else portfolio.push({sym:s,shares:q});
+  document.getElementById('port-shares').value='';
+  renderPortfolio();
+  showToast(`Added ${q} × ${s}`);
+}
+function removeFromPortfolio(sym_){
+  portfolio=portfolio.filter(p=>p.sym!==sym_);
+  renderPortfolio();
+}
+function renderPortfolio(){
+  const el=document.getElementById('port-list');
+  const legEl=document.getElementById('port-legend');
+  const zero=market==='in'?'₹0.00':'$0.00';
+  if(!portfolio.length){
+    el.innerHTML='<div class="empty-port">No holdings yet — add stocks below.</div>';
+    document.getElementById('port-total').textContent=zero;
+    if(pChart){pChart.destroy();pChart=null;}
+    legEl.innerHTML=''; return;
+  }
+  let total=0;
+  const labels=[],data=[],colors=[];
+  portfolio.forEach(p=>{
+    const s=live.find(x=>x.sym===p.sym);if(!s)return;
+    const v=s.cur*p.shares;total+=v;
+    labels.push(p.sym);data.push(+v.toFixed(2));colors.push(s.color);
+  });
+  el.innerHTML=portfolio.map(p=>{
+    const s=live.find(x=>x.sym===p.sym);if(!s)return'';
+    const v=s.cur*p.shares,c=sym(s.cur,s.base);
+    return `<div class="port-row">
+      <div class="s-icon" style="background:${s.bg};color:${s.tc};width:34px;height:34px;border-radius:9px;font-size:10px;font-weight:700">${s.sym.slice(0,3)}</div>
+      <div class="port-info"><div class="port-sym">${s.sym}</div><div class="port-shares">${p.shares} × ${fmtPrice(s.cur)}</div></div>
+      <div class="port-val-right">
+        <div class="port-amount">${fmtPrice(v)}</div>
+        <div class="${c>=0?'up':'dn'}" style="font-size:11px">${fmtPctS(c)}</div>
+      </div>
+      <button class="port-remove" onclick="removeFromPortfolio('${p.sym}')" aria-label="Remove ${p.sym}">✕</button>
+    </div>`;
+  }).join('');
+  document.getElementById('port-total').textContent=fmtPrice(total);
+  if(pChart){pChart.destroy();pChart=null;}
+  pChart=new Chart(document.getElementById('port-chart'),{
+    type:'doughnut',
+    data:{labels,datasets:[{data,backgroundColor:colors,borderWidth:3,borderColor:getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()||'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.label+': '+fmtPrice(c.parsed)+' ('+((c.parsed/total)*100).toFixed(1)+'%)'}}}}
+  });
+  legEl.innerHTML=labels.map((l,i)=>`<div class="leg-item"><div class="leg-dot" style="background:${colors[i]}"></div><span>${l} — ${((data[i]/total)*100).toFixed(1)}%</span></div>`).join('');
+}
+
+// ── LEARN TAB ────────────────────────────────────────────────────────────────
+function buildLearnTab(){
+  const d=LEARN[market];
+  document.getElementById('learn-card-title').textContent=d.title;
+  document.getElementById('learn-questions').innerHTML=d.questions.map(([q,l])=>`<button class="q-pill" onclick="copyQ('${q.replace(/'/g,"\\'")}'">${l}</button>`).join('');
+  document.getElementById('learn-checklist').innerHTML=d.checklist;
+}
+function buildGlossary(){
+  const g=market==='in'?GLOSSARY_IN:GLOSSARY_US;
+  document.getElementById('glossary').innerHTML=g.map(x=>`<div class="gloss-item"><div class="gloss-term">${x.term}<span class="gloss-badge ${x.level}">${x.level}</span></div><div class="gloss-def">${x.def}</div></div>`).join('');
+}
+
+// ── TABS ─────────────────────────────────────────────────────────────────────
+function switchTab(name,btn){
+  document.querySelectorAll('.tab-btn').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-selected','false');});
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');btn.setAttribute('aria-selected','true');
+  document.getElementById('tab-'+name).classList.add('active');
+}
+
+// ── CLOCK / TOAST ────────────────────────────────────────────────────────────
+function updateClock(){document.getElementById('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2500);}
+function copyQ(q){navigator.clipboard.writeText(q).then(()=>showToast('Copied — paste in Claude or any AI!')).catch(()=>showToast(q.slice(0,60)+'…'));}
+
+// ── PRICE TICK ───────────────────────────────────────────────────────────────
+function tick(){
+  live.forEach(s=>{
+    const d=s.cur*(Math.random()-.499)*.0018;
+    s.cur=+(Math.max(s.base*.82,Math.min(s.base*1.18,s.cur+d))).toFixed(2);
+    s.hist.push(s.cur);if(s.hist.length>45)s.hist.shift();
+  });
+  tickIndices();
+  buildTicker();
+  buildStockList();
+  if(pChart) renderPortfolio();
+  if(openSym){
+    const s=live.find(x=>x.sym===openSym);
+    if(s){
+      updateDetailPrice(s);
+      if(dChart){dChart.data.datasets[0].data=s.hist;dChart.data.labels=s.hist.map((_,i)=>i===s.hist.length-1?'Now':'');dChart.update('none');}
+    }
+  }
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+switchMarket('in');
+updateClock();
+setInterval(updateClock,1000);
+setInterval(tick,2000);
+</script>
+</body>
+</html>
